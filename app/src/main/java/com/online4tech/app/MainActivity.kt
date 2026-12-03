@@ -19,7 +19,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -97,7 +104,7 @@ fun MainScreen(store: PrefsStore) {
                         }
                     }) {
                         Icon(
-                            imageVector = if (isConnected) Icons.Default.PowerSettingsNew else Icons.Default.Link,
+                            imageVector = if (isConnected) Icons.Default.Close else Icons.Default.PlayArrow,
                             contentDescription = "اتصال",
                             tint = if (isConnected) RedErr else GoldPrimary
                         )
@@ -108,9 +115,9 @@ fun MainScreen(store: PrefsStore) {
         bottomBar = {
             NavigationBar(containerColor = SurfaceDark) {
                 val items = listOf(
-                    Triple("التيرمنال", Icons.Default.Terminal, 0),
-                    Triple("القنوات", Icons.Default.LiveTv, 1),
-                    Triple("البانل 2020", Icons.Default.Dashboard, 2),
+                    Triple("التيرمنال", Icons.Default.Build, 0),
+                    Triple("القنوات", Icons.Default.List, 1),
+                    Triple("البانل 2020", Icons.Default.Home, 2),
                     Triple("الإعدادات", Icons.Default.Settings, 3)
                 )
                 items.forEach { (label, icon, idx) ->
@@ -167,7 +174,6 @@ fun TerminalTab(
     }
 
     Column(modifier = Modifier.fillMaxSize().padding(10.dp)) {
-        // Quick Saved Commands Chips
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -194,7 +200,6 @@ fun TerminalTab(
 
         Spacer(Modifier.height(8.dp))
 
-        // Terminal Output Box (LTR for shell text)
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             Box(
                 modifier = Modifier
@@ -216,7 +221,6 @@ fun TerminalTab(
 
         Spacer(Modifier.height(8.dp))
 
-        // Input Row
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
                 value = inputCmd,

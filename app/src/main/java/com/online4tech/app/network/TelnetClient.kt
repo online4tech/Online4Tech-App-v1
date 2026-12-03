@@ -116,14 +116,13 @@ object TelnetClient {
         var i = 0
         while (i < len) {
             val b = data[i].toInt() and 0xFF
-            if (b == 255 && i + 2 < len) { // IAC
+            if (b == 255 && i + 2 < len) {
                 val cmd = data[i + 1].toInt() and 0xFF
                 val opt = data[i + 2].toInt() and 0xFF
-                // Refuse negotiation politely (WONT / DONT)
                 try {
                     val reply = when (cmd) {
-                        253 -> byteArrayOf(255.toByte(), 252.toByte(), opt.toByte()) // DO -> WONT
-                        251 -> byteArrayOf(255.toByte(), 254.toByte(), opt.toByte()) // WILL -> DONT
+                        253 -> byteArrayOf(255.toByte(), 252.toByte(), opt.toByte())
+                        251 -> byteArrayOf(255.toByte(), 254.toByte(), opt.toByte())
                         else -> null
                     }
                     if (reply != null) {
