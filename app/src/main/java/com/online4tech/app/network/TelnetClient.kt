@@ -52,7 +52,7 @@ object TelnetClient {
                     val clean = stripTelnetNegotiation(buf, n)
                     if (clean.isNotEmpty()) {
                         val text = String(clean, Charsets.UTF_8)
-                            .replace(Regex("\u001B\[[;\d]*[ -/]*[@-~]"), "")
+                            .replace(Regex("\u001B\\[[;\\d]*[ -/]*[@-~]"), "")
                         appendLog(text)
                         handleAutoLogin(text, cfg)
                     }
