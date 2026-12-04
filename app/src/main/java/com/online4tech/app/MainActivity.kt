@@ -74,6 +74,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -111,6 +112,7 @@ import com.online4tech.app.ui.AppAccent
 import com.online4tech.app.ui.ChannelsScreen
 import com.online4tech.app.ui.DropdownField
 import com.online4tech.app.ui.GreenOk
+import com.online4tech.app.ui.IpkCreatorScreen
 import com.online4tech.app.ui.LocalPalette
 import com.online4tech.app.ui.Online4TechTheme
 import com.online4tech.app.ui.RedErr
@@ -122,6 +124,7 @@ import com.online4tech.app.ui.SignalBars
 import com.online4tech.app.ui.StarsBackground
 import com.online4tech.app.ui.TelnetSettingsScreen
 import com.online4tech.app.ui.ToolTile
+import com.online4tech.app.ui.VideoRecScreen
 import com.online4tech.app.ui.WebTabScreen
 import com.online4tech.app.ui.highlightTerminalLog
 import kotlinx.coroutines.Dispatchers
@@ -720,11 +723,11 @@ fun TerminalScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                KeyButton("Tab") { TelnetClient.sendTab() }
-                KeyButton("↑") { TelnetClient.sendArrowUp() }
-                KeyButton("↓") { TelnetClient.sendArrowDown() }
-                KeyButton("←") { TelnetClient.sendArrowLeft() }
-                KeyButton("→") { TelnetClient.sendArrowRight() }
+                KeyButton("Tab", Modifier.weight(1f)) { TelnetClient.sendTab() }
+                KeyButton("↑", Modifier.weight(1f)) { TelnetClient.sendArrowUp() }
+                KeyButton("↓", Modifier.weight(1f)) { TelnetClient.sendArrowDown() }
+                KeyButton("←", Modifier.weight(1f)) { TelnetClient.sendArrowLeft() }
+                KeyButton("→", Modifier.weight(1f)) { TelnetClient.sendArrowRight() }
             }
             Spacer(Modifier.height(8.dp))
         }
@@ -775,13 +778,13 @@ fun QuickChip(label: String, onClick: () -> Unit) {
 }
 
 @Composable
-fun KeyButton(label: String, onClick: () -> Unit) {
+fun KeyButton(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val p = LocalPalette.current
     Button(
         onClick = onClick,
         colors = ButtonDefaults.buttonColors(containerColor = p.card2),
         shape = RoundedCornerShape(10.dp),
-        modifier = Modifier.weight(1f).height(44.dp)
+        modifier = modifier.height(44.dp)
     ) {
         Text(label, color = p.text, fontWeight = FontWeight.Bold, fontSize = 15.sp)
     }
