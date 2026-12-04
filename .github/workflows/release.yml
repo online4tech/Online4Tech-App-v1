@@ -1,0 +1,63 @@
+name: Release APK
+
+# Builds the APK and publishes it as a GitHub Release.
+# Trigger: push a version tag (v1.0.1, v1.1.0, ...) or run manually.
+# Usage:
+#   1. Bump versionName + versionCode in app/build.gradle.kts
+#   2. git tag vX.Y.Z && git push origin vX.Y.Z
+#   3. This workflow builds the APK and attaches it to the Release.
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build Debug APK
+        run: gradle assembleDebug --no-daemon
+
+      - name: Rename APK
+        run: |
+          VERSION="${GITHUB_REF_NAME:-v1.0.0}"
+          cp app/build/outputs/apk/debug/app-debug.apk "Online4Tech-${VERSION}.apk"
+          ls -lh Online4Tech-*.apk
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: Online4Tech-*.apk
+          generate_release_notes: true
+          body: |
+            ## 📱 Online4Tech ${{ github.ref_name }}
+
+            تطبيق التحكم في رسيفرات Enigma2 (Vu+ / Dreambox) — تيرمنال Telnet، أوامر محفوظة، قائمة قنوات، OpenWebif وبانل Online4Tech، بالعربي.
+
+            ### ⬇️ التثبيت
+            1. حمّل ملف الـ APK من هنا.
+            2. افتحه على موبايلك واسمح بـ "التثبيت من مصادر غير معروفة" لو طلب.
+            3. افتح التطبيق، اكتب IP الرسيفر في الإعدادات، واضغط اتصال.
+
+            **المتطلبات:** أندرويد 7.0 أو أحدث، والموبايل والرسيفر على نفس الواي فاي.
+
+            🔗 تيليجرام: https://t.me/Online4tech — واتساب: https://wa.me/201006699169
