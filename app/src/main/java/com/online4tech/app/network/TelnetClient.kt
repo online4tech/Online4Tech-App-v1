@@ -123,10 +123,10 @@ object TelnetClient {
     fun sendTab() = sendBytes(byteArrayOf(0x09))
 
     /** ANSI arrow keys: ESC [ A/B/C/D. */
-    fun sendArrowUp() = sendBytes(byteArrayOf(0x1B, '[', 'A'.code.toByte()))
-    fun sendArrowDown() = sendBytes(byteArrayOf(0x1B, '[', 'B'.code.toByte()))
-    fun sendArrowRight() = sendBytes(byteArrayOf(0x1B, '[', 'C'.code.toByte()))
-    fun sendArrowLeft() = sendBytes(byteArrayOf(0x1B, '[', 'D'.code.toByte()))
+    fun sendArrowUp() = sendBytes(byteArrayOf(0x1B, 0x5B, 'A'.code.toByte()))
+    fun sendArrowDown() = sendBytes(byteArrayOf(0x1B, 0x5B, 'B'.code.toByte()))
+    fun sendArrowRight() = sendBytes(byteArrayOf(0x1B, 0x5B, 'C'.code.toByte()))
+    fun sendArrowLeft() = sendBytes(byteArrayOf(0x1B, 0x5B, 'D'.code.toByte()))
 
     fun clearLog() {
         _log.value = ""
