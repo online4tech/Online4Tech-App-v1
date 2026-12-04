@@ -1,6 +1,7 @@
 package com.online4tech.app.network
 
 import com.online4tech.app.data.BoxConfig
+import com.online4tech.app.data.GrabMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -23,6 +24,18 @@ object BoxApiClient {
         conn.requestMethod = "GET"
         return try {
             conn.inputStream.bufferedReader().use { it.readText() }
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun httpGetBytes(urlStr: String, timeoutMs: Int = 8000): ByteArray {
+        val conn = URL(urlStr).openConnection() as HttpURLConnection
+        conn.connectTimeout = 5000
+        conn.readTimeout = timeoutMs
+        conn.requestMethod = "GET"
+        return try {
+            conn.inputStream.use { it.readBytes() }
         } finally {
             conn.disconnect()
         }
@@ -68,4 +81,35 @@ object BoxApiClient {
             false
         }
     }
+
+    /**
+     * Grab a screenshot from OpenWebif (`/grab`).
+     * Modes map to grab params where the receiver supports them; on any
+     * failure we fall back to a plain grab (`?format=jpg`).
+     * Returns the JPEG bytes, or null when OpenWebif is unreachable.
+     */
+    suspend fun grabScreenshot(cfg: BoxConfig, mode: GrabMode = GrabMode.FULL): ByteArray? =
+        withContext(Dispatchers.IO) {
+            val base = "http://${cfg.ip}:${cfg.webifPort}/grab?format=jpg"
+            val withMode = when (mode) {
+                GrabMode.FULL -> base
+                GrabMode.VIDEO -> "$base&mode=video"
+                GrabMode.OSD -> "$base&mode=osd"
+            }
+            try {
+                val bytes = httpGetBytes(withMode)
+                if (bytes.size > 100) return@withContext bytes
+            } catch (_: Exception) {
+                // fall through to plain grab
+            }
+            if (withMode != base) {
+                try {
+                    val bytes = httpGetBytes(base)
+                    if (bytes.size > 100) return@withContext bytes
+                } catch (_: Exception) {
+                    return@withContext null
+                }
+            }
+            null
+        }
 }
