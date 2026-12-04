@@ -13,6 +13,8 @@ import java.io.OutputStream
 import java.net.InetSocketAddress
 import java.net.Socket
 
+enum class ConnStatus { OFFLINE, CONNECTING, ONLINE }
+
 object TelnetClient {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var socket: Socket? = null
@@ -21,6 +23,9 @@ object TelnetClient {
 
     private val _connected = MutableStateFlow(false)
     val connected: StateFlow<Boolean> = _connected
+
+    private val _status = MutableStateFlow(ConnStatus.OFFLINE)
+    val status: StateFlow<ConnStatus> = _status
 
     private val _log = MutableStateFlow("جاهز للاتصال بالرسيفر...\n")
     val log: StateFlow<String> = _log
@@ -32,7 +37,8 @@ object TelnetClient {
         disconnect(silent = true)
         sentUser = false
         sentPass = false
-        appendLog(">>> جاري الاتصال بـ ${cfg.ip}:${cfg.telnetPort}...\n")
+        _status.value = ConnStatus.CONNECTING
+        appendLog("Connecting to ${cfg.name} port ${cfg.telnetPort}, please wait...\n")
 
         readJob = scope.launch {
             try {
@@ -43,6 +49,7 @@ object TelnetClient {
                 output = s.getOutputStream()
                 val input: InputStream = s.getInputStream()
                 _connected.value = true
+                _status.value = ConnStatus.ONLINE
                 appendLog(">>> تم الاتصال بنجاح!\n")
 
                 val buf = ByteArray(2048)
@@ -58,7 +65,8 @@ object TelnetClient {
                     }
                 }
             } catch (e: Exception) {
-                appendLog(">>> خطأ في الاتصال: ${e.message}\n")
+                _status.value = ConnStatus.OFFLINE
+                appendLog("Failed to connect to ${cfg.name}: ${e.message}\n")
             } finally {
                 disconnect(silent = false)
             }
@@ -89,6 +97,37 @@ object TelnetClient {
         }
     }
 
+    /** Send raw bytes over the telnet socket (Ctrl keys, Tab, arrows). */
+    fun sendBytes(bytes: ByteArray) {
+        scope.launch {
+            try {
+                val out = output ?: return@launch
+                out.write(bytes)
+                out.flush()
+            } catch (e: Exception) {
+                appendLog(">>> فشل الإرسال: ${e.message}\n")
+            }
+        }
+    }
+
+    /** Ctrl+C (ETX, 0x03) — interrupt the running command. */
+    fun sendCtrlC() = sendBytes(byteArrayOf(0x03))
+
+    /** Ctrl+D (EOT, 0x04) — end of input / logout. */
+    fun sendCtrlD() = sendBytes(byteArrayOf(0x04))
+
+    /** Ctrl+^ (RS, 0x1E). */
+    fun sendCtrlCaret() = sendBytes(byteArrayOf(0x1E))
+
+    /** Tab (0x09) — shell auto-complete. */
+    fun sendTab() = sendBytes(byteArrayOf(0x09))
+
+    /** ANSI arrow keys: ESC [ A/B/C/D. */
+    fun sendArrowUp() = sendBytes(byteArrayOf(0x1B, '[', 'A'.code.toByte()))
+    fun sendArrowDown() = sendBytes(byteArrayOf(0x1B, '[', 'B'.code.toByte()))
+    fun sendArrowRight() = sendBytes(byteArrayOf(0x1B, '[', 'C'.code.toByte()))
+    fun sendArrowLeft() = sendBytes(byteArrayOf(0x1B, '[', 'D'.code.toByte()))
+
     fun clearLog() {
         _log.value = ""
     }
@@ -96,6 +135,7 @@ object TelnetClient {
     fun disconnect(silent: Boolean = false) {
         val wasConnected = _connected.value
         _connected.value = false
+        _status.value = ConnStatus.OFFLINE
         try { socket?.close() } catch (_: Exception) {}
         socket = null
         output = null
