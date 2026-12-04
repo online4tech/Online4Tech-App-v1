@@ -3,8 +3,10 @@ package com.online4tech.app.data
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.UUID
 
 data class BoxConfig(
+    val id: String = UUID.randomUUID().toString(),
     val name: String = "Vu+ Enigma2",
     val ip: String = "192.168.1.7",
     val telnetPort: Int = 23,
@@ -20,10 +22,91 @@ data class SavedCommand(
     val command: String
 )
 
+/** Screen Shot capture mode (Telnet Settings). */
+enum class GrabMode(val labelAr: String) {
+    FULL("الشاشة الكاملة (صورة + قائمة)"),
+    VIDEO("الفيديو فقط"),
+    OSD("القوائم فقط")
+}
+
+/** Telnet / app appearance settings (Telnet Settings screen). */
+data class TelnetSettings(
+    val grabMode: GrabMode = GrabMode.FULL,
+    val terminalFont: String = "Ubuntu Mono",
+    val accent: String = "Yellow",
+    val darkMode: Boolean = true,
+    val wallpaper: String = "stars"
+)
+
 class PrefsStore(context: Context) {
     private val prefs = context.getSharedPreferences("o4t_prefs", Context.MODE_PRIVATE)
 
-    fun loadConfig(): BoxConfig = BoxConfig(
+    // ---------- Servers (multi-server support) ----------
+
+    fun loadServers(): List<BoxConfig> {
+        val raw = prefs.getString("servers_json", null)
+        if (!raw.isNullOrBlank()) {
+            try {
+                val arr = JSONArray(raw)
+                val list = (0 until arr.length()).map { i ->
+                    val o = arr.getJSONObject(i)
+                    BoxConfig(
+                        id = o.optString("id", UUID.randomUUID().toString()),
+                        name = o.optString("name", "Vu+ Enigma2"),
+                        ip = o.optString("ip", "192.168.1.7"),
+                        telnetPort = o.optInt("telnetPort", 23),
+                        user = o.optString("user", "root"),
+                        pass = o.optString("pass", ""),
+                        webifPort = o.optInt("webifPort", 80),
+                        panelPort = o.optInt("panelPort", 2020),
+                        autoLogin = o.optBoolean("autoLogin", true)
+                    )
+                }
+                if (list.isNotEmpty()) return list
+            } catch (_: Exception) {
+                // fall through to migration / default
+            }
+        }
+        // Migrate the old single-server keys (v1.x) into a one-item list.
+        val migrated = loadLegacyConfig()
+        saveServers(listOf(migrated))
+        saveActiveServerId(migrated.id)
+        return listOf(migrated)
+    }
+
+    fun saveServers(list: List<BoxConfig>) {
+        val arr = JSONArray()
+        list.forEach { cfg ->
+            arr.put(
+                JSONObject()
+                    .put("id", cfg.id)
+                    .put("name", cfg.name)
+                    .put("ip", cfg.ip.trim())
+                    .put("telnetPort", cfg.telnetPort)
+                    .put("user", cfg.user.trim())
+                    .put("pass", cfg.pass)
+                    .put("webifPort", cfg.webifPort)
+                    .put("panelPort", cfg.panelPort)
+                    .put("autoLogin", cfg.autoLogin)
+            )
+        }
+        prefs.edit().putString("servers_json", arr.toString()).apply()
+    }
+
+    fun loadActiveServerId(): String? = prefs.getString("active_server_id", null)
+
+    fun saveActiveServerId(id: String) {
+        prefs.edit().putString("active_server_id", id).apply()
+    }
+
+    fun activeServer(): BoxConfig {
+        val servers = loadServers()
+        val activeId = loadActiveServerId()
+        return servers.firstOrNull { it.id == activeId } ?: servers.first()
+    }
+
+    /** Old v1.x single-server prefs (kept for migration only). */
+    private fun loadLegacyConfig(): BoxConfig = BoxConfig(
         name = prefs.getString("box_name", "Vu+ Enigma2") ?: "Vu+ Enigma2",
         ip = prefs.getString("box_ip", "192.168.1.7") ?: "192.168.1.7",
         telnetPort = prefs.getInt("telnet_port", 23),
@@ -34,18 +117,18 @@ class PrefsStore(context: Context) {
         autoLogin = prefs.getBoolean("auto_login", true)
     )
 
+    /** Backwards-compatible single-config access (active server). */
+    fun loadConfig(): BoxConfig = activeServer()
+
     fun saveConfig(cfg: BoxConfig) {
-        prefs.edit()
-            .putString("box_name", cfg.name)
-            .putString("box_ip", cfg.ip.trim())
-            .putInt("telnet_port", cfg.telnetPort)
-            .putString("tn_user", cfg.user.trim())
-            .putString("tn_pass", cfg.pass)
-            .putInt("webif_port", cfg.webifPort)
-            .putInt("panel_port", cfg.panelPort)
-            .putBoolean("auto_login", cfg.autoLogin)
-            .apply()
+        val servers = loadServers().toMutableList()
+        val idx = servers.indexOfFirst { it.id == cfg.id }
+        if (idx >= 0) servers[idx] = cfg else servers.add(cfg)
+        saveServers(servers)
+        saveActiveServerId(cfg.id)
     }
+
+    // ---------- Saved commands ----------
 
     fun loadCommands(): List<SavedCommand> {
         val raw = prefs.getString("saved_cmds", null)
@@ -76,4 +159,31 @@ class PrefsStore(context: Context) {
         SavedCommand("فحص الرام", "free -m"),
         SavedCommand("إعادة تشغيل الرسيفر", "reboot")
     )
+
+    // ---------- Telnet / appearance settings ----------
+
+    fun loadTelnetSettings(): TelnetSettings {
+        val mode = try {
+            GrabMode.valueOf(prefs.getString("grab_mode", GrabMode.FULL.name) ?: GrabMode.FULL.name)
+        } catch (_: Exception) {
+            GrabMode.FULL
+        }
+        return TelnetSettings(
+            grabMode = mode,
+            terminalFont = prefs.getString("terminal_font", "Ubuntu Mono") ?: "Ubuntu Mono",
+            accent = prefs.getString("app_accent", "Yellow") ?: "Yellow",
+            darkMode = prefs.getBoolean("dark_mode", true),
+            wallpaper = prefs.getString("wallpaper", "stars") ?: "stars"
+        )
+    }
+
+    fun saveTelnetSettings(s: TelnetSettings) {
+        prefs.edit()
+            .putString("grab_mode", s.grabMode.name)
+            .putString("terminal_font", s.terminalFont)
+            .putString("app_accent", s.accent)
+            .putBoolean("dark_mode", s.darkMode)
+            .putString("wallpaper", s.wallpaper)
+            .apply()
+    }
 }
